@@ -1,15 +1,16 @@
 import os
+import time
 import gradio as gr
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-# Modelo auxiliar para cada término del glosario (evita dict[str, str] que genera additionalProperties)
+# Modelo auxiliar para cada término del glosario (compatible con Gemini Developer API)
 class TerminoGlosario(BaseModel):
     termino: str = Field(description="Nombre del término técnico.")
     definicion: str = Field(description="Definición clara y precisa del término según el texto.")
 
-# Esquema estructurado compatible con Gemini Developer API
+# Esquema estructurado para garantizar las tres salidas organizadas
 class AnalisisAcademico(BaseModel):
     resumen_ejecutivo: list[str] = Field(
         description="Exactamente 3 puntos clave que sintetizan las ideas principales del texto."
@@ -46,15 +47,25 @@ def analizar_texto(texto_academico: str):
             f"Texto a analizar:\n{texto_academico}"
         )
 
-        response = client.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=AnalisisAcademico,
-                temperature=0.3,
-            ),
-        )
+        # Reintenta hasta 3 veces si el servidor de Google está saturado (503)
+        response = None
+        for intento in range(3):
+            try:
+                response = client.models.generate_content(
+                    model="gemini-3.8-flash",
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        response_schema=AnalisisAcademico,
+                        temperature=0.3,
+                    ),
+                )
+                break
+            except Exception as err:
+                if "503" in str(err) and intento < 2:
+                    time.sleep(2)
+                    continue
+                raise err
 
         resultado = AnalisisAcademico.model_validate_json(response.text)
 
