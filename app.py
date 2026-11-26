@@ -120,7 +120,8 @@ with gr.Blocks(theme=gr.themes.Soft(), title="Analizador Académico con Gemini")
     )
 
 if __name__ == "__main__":
-    demo.launch(
+    demo.queue().launch(
         server_name="0.0.0.0",
-        server_port=int(os.environ.get("PORT", 7860))
+        server_port=int(os.environ.get("PORT", 7860)),
+        ssr_mode=False
     )
