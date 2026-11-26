@@ -4,13 +4,18 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-# Esquema estructurado para garantizar las tres salidas organizadas
+# Modelo auxiliar para cada término del glosario (evita dict[str, str] que genera additionalProperties)
+class TerminoGlosario(BaseModel):
+    termino: str = Field(description="Nombre del término técnico.")
+    definicion: str = Field(description="Definición clara y precisa del término según el texto.")
+
+# Esquema estructurado compatible con Gemini Developer API
 class AnalisisAcademico(BaseModel):
     resumen_ejecutivo: list[str] = Field(
         description="Exactamente 3 puntos clave que sintetizan las ideas principales del texto."
     )
-    glosario: dict[str, str] = Field(
-        description="Diccionario con los 5 términos técnicos más relevantes del texto como claves y sus definiciones claras como valores."
+    glosario: list[TerminoGlosario] = Field(
+        description="Lista con los 5 términos técnicos más relevantes del texto y sus definiciones."
     )
     preguntas_evaluacion: list[str] = Field(
         description="Exactamente 3 preguntas de evaluación crítica y profunda sobre el contenido del texto."
@@ -58,7 +63,7 @@ def analizar_texto(texto_academico: str):
             [f"**{i+1}.** {punto}" for i, punto in enumerate(resultado.resumen_ejecutivo)]
         )
         glosario_md = "\n\n".join(
-            [f"- **{termino}:** {definicion}" for termino, definicion in resultado.glosario.items()]
+            [f"- **{item.termino}:** {item.definicion}" for item in resultado.glosario]
         )
         preguntas_md = "\n\n".join(
             [f"**{i+1}.** {pregunta}" for i, pregunta in enumerate(resultado.preguntas_evaluacion)]
